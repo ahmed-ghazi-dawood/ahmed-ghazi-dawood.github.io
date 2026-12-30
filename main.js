@@ -24,9 +24,12 @@ const WORK = [
 const LARGE = [["sitefilm", "#1c5cf5", "#ffffff"], ["arabicsync", "#04140d", "#55e6a0"], ["social", "#c2f44f", "#151f08"], ["ratingy", "#17100a", "#f4ab3c"], ["oranges", "#2494cf", "#fff7e8"]];
 const TEXT = { ratingy: "A movie app for two. You both rate every film, and it tells you how alike your taste is.", sitefilm: "Paste a website, get its launch film. Free, on your own computer.", oranges: "A juice brand I invented: the bottle, the website and the film.", social: "Write once, post everywhere. It edits, captions and posts to five platforms." };
 
-// large screens get the sharp films (1080p, 60 pictures a second), phones the light ones
-const SHARP = ["sitefilm", "arabicsync", "social", "oranges"], large = innerWidth * Math.min(devicePixelRatio || 1, 2) > 1300, file = (f) => `films/${large && SHARP.includes(f) ? "large/" : ""}${f}`;
-const film = (f, more = {}) => { const v = el("video", { muted: true, loop: true, playsInline: true, preload: "none", src: `${file(f)}.mp4`, ...more }); v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); return v; };
+// every film has 60 pictures a second. Computers and tablets get the sharp ones (1080p), as AV1 where the graphics card plays it (a third of the data), else as H.264; phones get the light ones (720p)
+const touch = matchMedia("(pointer: coarse)").matches, saving = !!navigator.connection?.saveData, light = saving || (touch && Math.min(screen.width, screen.height) < 700), file = (f) => `films/${light ? "" : "large/"}${f}`;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)), AV1 = { type: "file", video: { contentType: 'video/mp4; codecs="av01.0.09M.10"', width: 1920, height: 1080, bitrate: 3e6, framerate: 60 } };
+const modern = light ? null : Promise.race([(async () => (await navigator.mediaCapabilities.decodingInfo(AV1)).powerEfficient)().catch(() => false), wait(900)]);
+const films = []; let kind = ".mp4";
+const film = (f, more = {}) => { const v = el("video", { muted: true, loop: true, playsInline: true, preload: "none", ...more }); v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); films.push([f, v]); return v; };
 const picture = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
 const words = (t) => t.split(" ").flatMap((w, i) => { const q = el("span", { textContent: w }); q.style.setProperty("--i", i); return i ? [" ", el("span", { className: "w" }, q)] : [el("span", { className: "w" }, q)]; });
 
@@ -73,10 +76,25 @@ function lay(ms) {
 }
 
 // ---- the letters as a menu
-const ORDER = [3, 0, 2, 4, 6, 1, 8, 5, 7, 9]; let menu = false, from = 0, moved = -1e9, next = 0, walk = -1, ahead = false;
-// as soon as the menu is there its films load, one after the other, so that every letter opens at once
-const fetchFilms = async () => { if (ahead || navigator.connection?.saveData) return; ahead = true; for (const i of ORDER) try { await (await fetch(n.L[i].film.src, { priority: "low" })).blob(); } catch { return; } };
-const open = (i) => { if (!n) return; n.at = i; body.classList.toggle("dropped", n.drop && i >= 0); if (i >= 0) Object.assign($("#go"), { href: WORK[i][3], textContent: WORK[i][4] }); body.classList.toggle("point", i >= 0); if (menu) say(i < 0 ? HINT : `${WORK[i][1]}. ${WORK[i][2]}`); };
+const ORDER = [3, 0, 2, 4, 6, 1, 8, 5, 7, 9]; let menu = false, from = 0, moved = -1e9, next = 0, walk = -1, busy = false;
+// the films load one after the other. What is on the screen has the line for itself; meanwhile nothing else loads. Then comes what is needed next, so that it opens at once and never stops in the middle
+const got = new Set(), far = (v) => (v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0), whole = (v) => !!v.error || v.networkState === 3 || (v.readyState > 1 && v.networkState === 1) || (v.readyState === 4 && !v.buffered.length) || (v.duration > 0 && far(v) > v.duration - 0.2); // some browsers never say how much is there
+const loading = () => films.some(([, v]) => v.preload === "auto" && !whole(v));
+const nearest = () => { const w = $("#work"), u = clamp((y - w.offsetTop) / (w.offsetHeight - H)) * (LARGE.length - 1); return y < w.offsetTop - H * 1.4 ? [] : LARGE.map((l, j) => [l[0], Math.abs(j - u - 0.1)]).sort((a, b) => a[1] - b[1]).map((l) => l[0]); };
+let stop = null;
+const urgent = (f) => { if (got.has(f)) return; got.add(f); stop?.abort(); };
+async function fetchFilms() {
+  if (busy || saving) return; busy = true; let missed = 0;
+  for (;;) {
+    for (let i = 0; i < 60 && loading(); i++) await wait(200);
+    const f = [...nearest(), ...ORDER.map((i) => WORK[i][0])].find((f) => !got.has(f)); if (!f) break;
+    stop = new AbortController();
+    try { await (await fetch(file(f) + kind, { priority: "low", signal: stop.signal })).blob(); got.add(f); }
+    catch { if (stop.signal.aborted) continue; if (++missed > 9) break; await wait(3000); } // the line was gone for a moment
+  }
+  busy = false;
+}
+const open = (i) => { if (!n) return; if (i >= 0) urgent(WORK[i][0]); n.at = i; body.classList.toggle("dropped", n.drop && i >= 0); if (i >= 0) Object.assign($("#go"), { href: WORK[i][3], textContent: WORK[i][4] }); body.classList.toggle("point", i >= 0); if (menu) say(i < 0 ? HINT : `${WORK[i][1]}. ${WORK[i][2]}`); };
 const big = (i) => {
   if (!n) return; n.big = i; body.classList.toggle("big-open", i >= 0); from = scrollY; $("#one").inert = i < 0; if (i < 0) return;
   const [, title, text, link, go] = WORK[i]; $("#one h2").textContent = title; $("#one p").textContent = text; Object.assign($("#one .pill"), { href: link, textContent: go });
@@ -93,8 +111,10 @@ $("#all").append(...WORK.map((w, i) => { const a = el("a", { href: w[3], target:
 const cards = LARGE.map(([f, back, front]) => {
   const w = WORK.find((x) => x[0] === f), v = film(f, { poster: `${file(f)}.jpg` }), a = el("a", { className: "film", href: w[3], target: "_blank", rel: "noopener", ariaLabel: w[1] }, v), h = el("h2", { textContent: w[1] }), go = el("a", { className: "pill", href: w[3], target: "_blank", rel: "noopener", textContent: w[4] });
   const words = el("div", { className: "words" }, h, el("p", { textContent: TEXT[f] || w[2] }), go), card = el("article", {}, a, words); card.style.setProperty("--head", front); card.style.setProperty("--behind", back); card.style.color = front; $("#track").append(card);
-  return { card, v, words, back, front };
+  return { f, card, v, words, back, front };
 });
+// a large film waits on its first picture until it can run through (at most six seconds). Phones only load a film when it plays
+const ready = (c, ms) => (c.go ||= touch || (c.v.readyState === 4 && (whole(c.v) || far(c.v) > 1.5)) || (c.v.readyState > 2 && ms - (c.asked ??= ms) > 6000));
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), blend = (a, b, t) => `rgb(${rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * t))})`;
 
 // ---- two numbers that change places: the new one squeezes the old one together
@@ -130,7 +150,7 @@ function pace(ms) {
 }
 
 // ---- scrolling moves everything; it follows a little softer than the wheel
-let y = scrollY, before = 0, born = 0, head = "", lastY = scrollY, up = false;
+let y = scrollY, before = 0, born = 0, head = "", lastY = scrollY, up = false, fetched = false;
 function frame(ms) {
   requestAnimationFrame(frame);
   if (document.hidden || innerWidth < 40 || innerHeight < 40) return;
@@ -145,14 +165,14 @@ function frame(ms) {
   if (was !== menu) { body.classList.toggle("menu", menu); if (menu) { say(HINT); next = ms + 1500; walk = -1; fetchFilms(); } else open(-1); }
   if (!menu && said && s < 1.84) say(""); // its sentence belongs to the menu only
   if (menu && !calm && n.big < 0 && ms - moved > 2600 && ms > next && body.dataset.still === undefined) { next = ms + 2600; walk = (walk + 1) % (ORDER.length + 1); open(walk === ORDER.length ? -1 : ORDER[walk]); }
-  if (n) n.warm = ms - born > 2300; first.step(ms);
+  if (n) n.warm = ms - born > 2300; first.step(ms); if (!light && !fetched && ms - born > 1700) { fetched = true; fetchFilms(); }
 
   // sideways
   const work = $("#work"), t0 = work.offsetTop, u = clamp((y - t0) / (work.offsetHeight - H)) * (cards.length - 1), near = y > t0 - H * 1.2 && y < t0 + work.offsetHeight + H * 0.2;
   if (near) {
     const step = cards[1].card.offsetLeft - cards[0].card.offsetLeft, i = Math.min(cards.length - 2, Math.floor(u)), f = soft(part(u - i, 0.25, 0.75));
     $("#track").style.transform = `translateX(${(W - cards[0].card.offsetWidth) / 2 - u * step}px)`; const pin = $("#work .pin"); pin.style.setProperty("--behind", blend(cards[i].back, cards[i + 1].back, f));
-    cards.forEach((c, j) => { const d = j - u; if (d < 1.7 && c.v.preload === "none") c.v.preload = "auto"; const k = clamp(d, -1, 1); c.v.style.transform = `translateX(${k * -9}%) scale(${1 + Math.abs(k) * 0.2})`; c.words.style.transform = `translateX(${d * 7}vw)`; if (Math.abs(d) < 1.15 && !calm) { if (c.v.paused) c.v.play().catch(() => {}); } else if (!c.v.paused) c.v.pause(); });
+    cards.forEach((c, j) => { const d = j - u; if (c.v.preload === "none" && (Math.abs(d) < 0.6 || (Math.abs(d) < 1.7 && !loading()))) { urgent(c.f); c.v.preload = "auto"; } const k = clamp(d, -1, 1); c.v.style.transform = `translateX(${k * -9}%) scale(${1 + Math.abs(k) * 0.2})`; c.words.style.transform = `translateX(${d * 7}vw)`; if (Math.abs(d) < 1.15 && !calm) { if (c.v.paused && ready(c, ms)) c.v.play().catch(() => {}); } else if (!c.v.paused) c.v.pause(); });
   } else for (const c of cards) if (!c.v.paused) c.v.pause();
   numbers();
   const end = $("#contact"), e = end.offsetTop - y; if (e < H && !last.on) last.wake = ms + 2600; last.on = e < H; last.up = calm ? 1 : out(part(H - e, H * 0.55, H)); last.still = 0; last.step(ms);
@@ -168,6 +188,6 @@ function frame(ms) {
 for (const p of document.querySelectorAll(".rise")) { const t = p.textContent; p.replaceChildren(...words(t)); p.classList.add("in"); new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { p.classList.remove("in"); o.disconnect(); } }, { threshold: 0.25 }).observe(p); }
 
 for (const p of document.querySelectorAll(".speak")) p.replaceChildren(...words(p.textContent));
-[face] = await Promise.all([picture("me.webp"), document.fonts.load("700 40px Archivo")]);
+let av1; [face, , av1] = await Promise.all([picture("me.webp"), document.fonts.load("700 40px Archivo"), modern]); if (av1) kind = ".av1.mp4"; for (const [f, v] of films) v.src = file(f) + kind;
 requestAnimationFrame(frame);
 Object.assign(window, { n, big, openLetter: open });

@@ -25,7 +25,7 @@ void main() {
   float body = a * full, edge = (1. - smoothstep(thin * .5, thin * .5 + 1., abs(e) / w)) * (1. - full);
   float all = body + edge * (1. - body);
   if (all < .004) discard;
-  o = vec4(mix(line, mix(ink, texture(film, (c - .5) * fit + .5).rgb, s), body / all) * all, all);
+  o = vec4(mix(line, mix(ink, texture(film, (c - .5) * fit + .5, -.7).rgb, s), body / all) * all, all);
 }`;
 
 // how far every pixel is from the next edge (Felzenszwalb and Huttenlocher), inside minus, outside plus
@@ -127,7 +127,12 @@ export function name(canvas, rows, films, set = {}) {
         if (busy && v.preload === "none") v.preload = "auto";
         if (busy && v.paused) v.play().catch(() => {});
         if (!busy && !v.paused) v.pause();
-        if (busy && v.readyState >= 2) { l.tex ||= T(); gl.bindTexture(gl.TEXTURE_2D, l.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v); l.vw = v.videoWidth; l.vh = v.videoHeight; l.on = Math.min(1, l.on + dt * 6); }
+        if (busy && v.readyState >= 2) {
+          if (!l.tex) { l.tex = T(); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
+          // on every step: a film outside the page only moves on when somebody asks for its picture
+          gl.bindTexture(gl.TEXTURE_2D, l.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v); gl.generateMipmap(gl.TEXTURE_2D); l.vw = v.videoWidth; l.vh = v.videoHeight;
+          l.on = Math.min(1, l.on + dt * 6);
+        }
       }
       let [x, y, w, h] = l.box; const f = Math.max(0, l.full), g = me.screen || [0, 0, W / D, H / D];
       if (me.drop && f > 0.01) draw(l, x, y, w, h, 0, 0, 0);
