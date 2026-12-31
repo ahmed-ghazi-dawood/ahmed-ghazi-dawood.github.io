@@ -93,7 +93,8 @@ addEventListener("scroll", () => { if (!due) { due = true; requestAnimationFrame
 new IntersectionObserver(([e]) => last.run(e.isIntersecting), { threshold: 0.12 }).observe(talk);
 new IntersectionObserver(([e]) => { root.classList.toggle("down", !e.isIntersecting); }).observe(cover); // the colour behind the page, seen when it bounces at its two ends
 let was = 0; const fit = () => { first.lay(); last.lay(); if (was !== root.clientWidth) { was = root.clientWidth; sizes(); } }; addEventListener("resize", fit);
-document.fonts.load("880 40px Archivo").then(fit);
+// the letters are measured when their font is there. Over a slow line Safari starts this file before the style sheet that names the font
+const css = $('link[href="light.css"]'), measure = () => document.fonts.load("880 40px Archivo").then(() => { was = 0; fit(); }); css.sheet ? measure() : css.addEventListener("load", measure);
 
 // when the page is there: the first film loads, the liquid wakes up
 const start = () => { if (!saving) setTimeout(() => load(all[0]), 400); setTimeout(() => { awake = true; scrolled(); }, 1200); }; document.readyState === "complete" ? start() : addEventListener("load", start);

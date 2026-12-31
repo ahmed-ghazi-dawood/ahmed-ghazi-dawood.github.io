@@ -20,8 +20,8 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="me.webp" as="image">
-<link rel="stylesheet" href="style.css" media="(min-aspect-ratio: 10203/10007) and (min-height: 500.02px), (min-aspect-ratio: 10203/10007) and (pointer: fine), (min-aspect-ratio: 10203/10007) and (pointer: none)">
-<link rel="stylesheet" href="light.css" media="(max-aspect-ratio: 10203/10007), (max-height: 500px) and (pointer: coarse)">
+<link rel="stylesheet" href="style.css" media="(pointer: fine) and (min-device-width: 700.02px), (pointer: none) and (min-device-width: 700.02px), (pointer: fine) and (min-aspect-ratio: 10203/10007), (pointer: none) and (min-aspect-ratio: 10203/10007), (pointer: coarse) and (min-aspect-ratio: 10203/10007) and (min-height: 500.02px)">
+<link rel="stylesheet" href="light.css" media="(pointer: coarse) and (max-aspect-ratio: 10203/10007), (pointer: coarse) and (max-height: 500px), (max-device-width: 700px) and (max-aspect-ratio: 10203/10007)">
 </head>
 <body>
 <header class="desk"><nav><a href="#work">Work</a><a href="#about">About</a></nav><a class="pill" href="#contact">Let’s talk</a></header>
@@ -102,7 +102,7 @@
 </main>
 <noscript><p style="padding:40px;font-size:24px">Ahmed Ghazi, designer. <a href="mailto:ahmedghazi.design@gmail.com">ahmedghazi.design@gmail.com</a></p></noscript>
 <script type="module">
-// computers get the page that draws; phones and upright windows get the light one, which only shows
+// computers get the page that draws, in every window; phones and upright tablets get the light one, which only shows
 const phone = matchMedia(document.querySelector('link[href="light.css"]').media), was = phone.matches; import(was ? "./light.js" : "./main.js");
 phone.addEventListener("change", () => setTimeout(() => phone.matches !== was && location.reload(), 300));
 </script>
