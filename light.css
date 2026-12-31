@@ -1,0 +1,86 @@
+/* the phone page: phones, and windows that stand upright. The desktop's letters, projects and liquid, made so that the processor has almost nothing to do */
+@font-face { font-family: Archivo; src: url(fonts/archivo.woff2) format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: block; }
+:root { --night: #0d0b0a; --paper: #fbfaf7; --side: clamp(14px, 3.7vw, 52px); --edge: var(--side); --text: clamp(17px, 5.5vw, 40px); --full: 100vw; --wide: calc(var(--full) - 2 * var(--edge)); --row: calc(var(--wide) * .172); --round: clamp(28px, 6vw, 48px); --soft: cubic-bezier(.2, .8, .2, 1); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: var(--paper); font: 500 clamp(18px, 2.7vw, 26px)/1.3 Archivo, sans-serif; font-stretch: 104%; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: none; text-size-adjust: none; scroll-behavior: smooth; } html.down { background: var(--night); }
+body { overflow-x: clip; -webkit-tap-highlight-color: transparent; }
+a { color: inherit; text-decoration: none; } ul { list-style: none; } img, video, svg { display: block; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; border-radius: 6px; }
+.desk { display: none; }
+@supports (width: 1cqw) { .phone { container-type: inline-size; } :root { --full: 100cqw; } } /* the page without a scroll bar beside it */
+
+/* two sides of one page: paper with black letters and the photo, night with white letters and the drawing */
+.cover { --page: var(--paper); --ink: var(--night); } .talk, .cover .other { --page: var(--night); --ink: var(--paper); } .talk .other { --page: var(--paper); --ink: var(--night); }
+.world { background: var(--page); color: var(--ink); display: flex; flex-direction: column; justify-content: space-between; }
+.cover { position: relative; isolation: isolate; height: 100vh; height: 100svh; min-height: 520px; overflow: clip; } .cover .world { height: 100%; padding: 14px var(--edge) calc(clamp(18px, 2.6svh, 34px) + var(--round)); }
+header { display: flex; justify-content: space-between; align-items: center; font-weight: 620; }
+.again { position: fixed; z-index: 8; inset: 0 0 auto; padding: max(8px, env(safe-area-inset-top)) var(--edge) 8px; background: var(--page); color: var(--ink); transform: translateY(-103%); visibility: hidden; transition: transform .34s var(--soft), visibility 0s .34s; } .up .again { transform: none; visibility: visible; transition: transform .34s var(--soft), background-color .2s; } /* comes back when somebody scrolls up, in the colours of the sheet below it */
+header nav { display: flex; gap: 6px; margin-left: -10px; } header nav a { padding: 11px 10px; }
+.pill { display: inline-block; flex: none; background: var(--ink); color: var(--page); padding: .64em 1.15em; border-radius: 99px; font-weight: 620; white-space: nowrap; }
+
+/* the name: the desktop's letters, and the person between its two words. The chin stands on the lower word, the hair covers the upper one, and the shirt goes on below the lower word and melts into the page */
+.lock { position: relative; flex: none; --up: calc(.9 * var(--row)); --cut: 0px; --fade: 1.15; --photo: calc((var(--lock) - 2.42 * var(--row)) / .4667); height: var(--lock); margin: 0 calc(-1 * var(--edge)); }
+.cover { --lock: min(100svh - (14px + 2.6rem + 4.96 * var(--text) + clamp(18px, 2.6svh, 34px) + var(--round) + 24px), 2.42 * var(--row) + .755 * var(--full)); }
+.row { position: absolute; left: var(--edge); right: var(--edge); height: var(--row); } .row.one { top: 0; } .row.two { bottom: var(--up); } .row svg { width: 100%; height: 100%; overflow: visible; fill: currentColor; }
+.who { position: absolute; inset: 0 0 var(--cut); overflow: hidden; } .who img { position: absolute; top: calc(.42 * var(--row)); left: calc(50% - var(--photo) * .4969); height: var(--photo); width: calc(var(--photo) * .7888); max-width: none; }
+/* the picture has no lower edge: it turns transparent there itself (a gradient laid over it leaves a hair of the picture on some screens). On the drawing it also keeps the lower word clear */
+.who { --f: calc(var(--fade) * var(--row)); --edge-soft: linear-gradient(to top, #0000 calc(.06 * var(--f)), #0000001a calc(.23 * var(--f)), #00000052 calc(.4 * var(--f)), #00000099 calc(.57 * var(--f)), #000000d4 calc(.73 * var(--f)), #000000f5 calc(.88 * var(--f)), #000 var(--f)); -webkit-mask: var(--edge-soft) no-repeat; mask: var(--edge-soft) no-repeat; }
+.talk > .world .who, .cover .other .who { --edge-soft: linear-gradient(to top, #0000 calc(.06 * var(--f)), #0000001f calc(.28 * var(--f)), #00000047 calc(.52 * var(--f)), #000 var(--f)); } .cover .other .lock { --fade: 2.1; }
+.lines { font-size: var(--text); line-height: 1.15; letter-spacing: -.022em; font-weight: 650; text-wrap: balance; } .lines p + p { margin-top: .36em; }
+
+/* the liquid: a window in the shape of a drop. The other side of the page stands behind it */
+.drop { z-index: 5; pointer-events: none; } .drop, .drop > div, .drop > div > div, .drop .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; } .drop[hidden] { display: none; }
+
+/* the large works: sheets of colour that slide over each other */
+.stack { position: relative; } #works { display: block; height: 0; scroll-margin-top: var(--round); }
+article { position: relative; margin-top: calc(-1 * var(--round)); background: var(--a); color: var(--b); border-radius: var(--round) var(--round) 0 0; padding: clamp(28px, 6vw, 52px) var(--edge) calc(clamp(24px, 5.4vw, 48px) + var(--round)); }
+@media (max-aspect-ratio: 10203/10007) and (min-height: 540px) { .cover, article { position: sticky; top: 0; } }
+article h2 { font-size: clamp(50px, 15.4vw, 124px); line-height: .92; letter-spacing: -.042em; font-weight: 780; margin-left: -.045em; }
+.film { display: block; position: relative; aspect-ratio: 16 / 9; border-radius: clamp(18px, 4.6vw, 34px); overflow: hidden; isolation: isolate; background: #0003; } .film img, .film video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .film video { opacity: 0; } .film .on { opacity: 1; transition: opacity .3s; }
+article .film { margin-top: clamp(16px, 4.4vw, 34px); }
+article p { margin-top: clamp(15px, 3.8vw, 28px); font-size: clamp(19px, 5vw, 32px); line-height: 1.24; letter-spacing: -.014em; font-weight: 560; text-wrap: pretty; }
+.go { display: flex; align-items: center; justify-content: space-between; height: clamp(58px, 15vw, 84px); margin-top: clamp(18px, 4.6vw, 34px); padding: 0 clamp(20px, 5.4vw, 34px) .05em clamp(24px, 6.2vw, 38px); border-radius: 99px; background: var(--b); color: var(--a); font-size: clamp(19px, 4.9vw, 30px); letter-spacing: -.012em; font-weight: 650; } .go:active, .pill:active { opacity: .8; }
+
+/* the smaller ones, on black like on the desktop: the film, the name, what it is, a button */
+.small, .paper { position: relative; z-index: 2; margin-top: calc(-1 * var(--round)); border-radius: var(--round) var(--round) 0 0; padding: clamp(48px, 13vw, 96px) var(--edge) calc(clamp(56px, 16vw, 120px) + var(--round)); }
+.small { background: var(--night); color: var(--paper); --ink: var(--paper); --page: var(--night); }
+.say { font-size: clamp(29px, 8.1vw, 62px); line-height: 1.04; letter-spacing: -.036em; font-weight: 700; text-wrap: balance; }
+.item { margin-top: clamp(30px, 8vw, 60px); } .item + .item { margin-top: clamp(48px, 13.5vw, 96px); } .item > div { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: clamp(16px, 4.4vw, 30px); }
+.item h3 { font-size: clamp(34px, 9.4vw, 68px); line-height: .94; letter-spacing: -.045em; font-weight: 760; margin-left: -.03em; text-wrap: balance; } .item .pill { font-size: clamp(18px, 4.7vw, 28px); padding: .76em 1.3em .78em; } .item p { margin-top: clamp(9px, 2.6vw, 18px); font-size: clamp(19px, 5vw, 32px); line-height: 1.24; letter-spacing: -.014em; font-weight: 560; text-wrap: balance; }
+
+/* about, on paper */
+.paper { background: var(--paper); color: var(--night); } #me { text-wrap: pretty; scroll-margin-top: 48px; }
+.w { display: inline-block; overflow: clip; overflow-clip-margin: .08em; vertical-align: bottom; } .w > span { display: inline-block; transition: transform .6s var(--soft); transition-delay: calc(var(--i) * 16ms); } .in .w > span { transform: translateY(115%); }
+/* a number that changes: one wave turns the old letters out at the top and the new ones in from below (.on), so they never touch; subscribers count up on a wheel */
+.number { margin-top: clamp(60px, 17vw, 120px); } .number > div { position: relative; height: .76em; overflow: hidden; contain: strict; line-height: 1; font-weight: 880; font-stretch: 125%; white-space: nowrap; }
+.number span { position: absolute; top: -.098em; } .number i { display: inline-block; vertical-align: top; font-style: normal; white-space: pre; } .number .new i { transform: translateY(.9em); }
+.number.on .old i, .number.on .new i { transform: none; transition: transform .85s cubic-bezier(.7, 0, .12, 1); transition-delay: calc(var(--x) * 36ms); } .number.on .old i { transform: translateY(-.9em); }
+.number .wheel { position: relative; height: 1em; } .number .wheel b { position: absolute; top: calc(var(--n) * .9em); font-weight: inherit; } .number .count .k { transform: translateX(var(--from)); }
+.number.on .count .wheel { transform: translateY(-7.2em); transition: transform 1.5s cubic-bezier(.5, 0, .12, 1); } .number.on .count .k { transform: none; transition: transform .42s cubic-bezier(.4, 0, .1, 1) .74s; }
+.number p { margin-top: 16px; font-weight: 560; line-height: 1.24; max-width: 26em; text-wrap: balance; }
+.jobs { margin-top: clamp(64px, 18vw, 120px); border-bottom: 2px solid; } .jobs b { font-size: clamp(25px, 6.7vw, 44px); line-height: 1.05; letter-spacing: -.036em; font-weight: 760; } .jobs li { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: baseline; padding: clamp(16px, 4.4vw, 26px) 0 clamp(17px, 4.6vw, 28px); border-top: 2px solid; } .jobs p { grid-column: 1 / -1; }
+
+/* the end: the first screen again, at night */
+.talk { --row: calc(var(--wide) * .212); position: relative; z-index: 3; margin-top: calc(-1 * var(--round)); border-radius: var(--round) var(--round) 0 0; overflow: clip; --lock: min(1.86 * var(--row) + .755 * var(--full), max(1.86 * var(--row) + .5 * var(--full), 100svh - (52px + 1.3rem + clamp(24px, 6vw, 48px) + clamp(18px, 5vw, 34px) + 1.15 * var(--text) + clamp(18px, 4.6vw, 34px) + clamp(58px, 15vw, 84px)))); }
+.talk .lock { --up: calc(.24 * var(--row)); --fade: 1.7; --photo: calc((var(--lock) - 1.86 * var(--row)) / .4667); } .talk .who img { top: calc(.48 * var(--row)); } .talk .other .lock { --fade: .9; }
+.talk .world { padding: clamp(24px, 6vw, 48px) var(--edge) max(14px, env(safe-area-inset-bottom)); } .talk .lines { margin-top: calc(clamp(18px, 5vw, 34px) - .24 * var(--row)); }
+.talk .go { background: var(--ink); color: var(--page); padding-bottom: 0; letter-spacing: -.022em; font-size: min(4.6vw, 30px); padding-left: min(5.6vw, 38px); padding-right: min(4.6vw, 34px); } .talk nav { display: flex; justify-content: space-between; padding: 8px clamp(6px, 2vw, 16px) 0; font-weight: 620; } .talk nav a { padding: 15px 8px; }
+
+/* the name rises once, when the page opens */
+@media (prefers-reduced-motion: no-preference) {
+  .cover > .world .row { overflow: clip; overflow-clip-margin: 3px; } .cover > .world .row svg { animation: rise .9s var(--soft) both; } .cover > .world .two svg { animation-delay: .08s; } .cover > .world .who img { animation: come 1s var(--soft) both; }
+  @keyframes rise { from { transform: translateY(103%); } } @keyframes come { from { transform: translateY(9%); opacity: 0; } }
+}
+
+/* a phone on its side: the desktop's poster. The name runs across, the person stands in the middle, a sentence on each side; as wide as the window is high enough for */
+@media (min-aspect-ratio: 10203/10007) {
+  :root { --side: max(clamp(14px, 3.7vw, 52px), env(safe-area-inset-left), env(safe-area-inset-right)); } html { font-size: 17px; }
+  .cover, .talk { --wide: min(var(--full) - 2 * var(--side), (100svh - 75px) / .4863); --edge: calc((var(--full) - var(--wide)) / 2); }
+  .cover { --row: calc(var(--wide) * .172); --lock: calc(var(--wide) * .4863); height: calc(100svh + var(--round)); min-height: 0; } .cover .world { padding: 8px var(--edge) calc(12px + var(--round)); }
+  .lock, .talk .lock { --up: 0px; --cut: 0px; --photo: calc(var(--wide) * .5027); } .cover .lock { --cut: calc(-12px - var(--round)); } .talk .lines { margin-top: 24px; } .who img, .talk .who img { top: calc(.175 * var(--row)); }
+  .cover .lines { position: absolute; left: var(--edge); right: var(--edge); bottom: calc(12px + var(--round) + var(--row)); height: calc(var(--lock) - 2 * var(--row)); display: flex; justify-content: space-between; align-items: center; font-size: min(17px, var(--wide) * .0262); } .cover .lines p { max-width: 11.6em; } .cover .lines p + p { margin: 0; text-align: right; max-width: 10.6em; }
+  article { display: grid; grid-template-columns: 1fr 52vw; grid-template-rows: auto 1fr auto; column-gap: 4vw; } article h2 { font-size: 6.4vw; } article .film { grid-column: 2; grid-row: 1 / 4; margin: 0; align-self: center; } article p { font-size: 18px; margin-top: 12px; } .go { height: 54px; font-size: 18px; align-self: end; }
+  .say { font-size: 38px; } .small { display: grid; grid-template-columns: 1fr 1fr; gap: 40px 4vw; } .small .say { grid-column: 1 / -1; } .item, .item + .item { margin-top: 0; } .item h3 { font-size: 30px; } .item .pill, .item p { font-size: 17px; }
+  .talk { --row: calc(var(--wide) * .212); --lock: calc(var(--wide) * .5333); --text: 24px; } .talk .go { align-self: stretch; font-size: 20px; padding: 0 28px 0 32px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .w > span, .again, .up .again { transition: none; } }
