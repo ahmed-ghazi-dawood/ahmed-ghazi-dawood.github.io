@@ -9,7 +9,7 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 // Its outline is drawn once too: to be born and to turn the page, the window is only enlarged, and the page behind it made smaller by as much
 const ROUND = 24000, STEPS = 144, EDGE = 84;
 function liquid(box, picture) {
-  const world = $(".world", box), other = world.cloneNode(true), back = el("div", {}, other), pane = el("div", {}, back), drop = el("div", { className: "drop", inert: true, hidden: true }, pane); drop.setAttribute("aria-hidden", "true"); other.classList.add("other"); $("img", other).src = picture; box.append(drop);
+  const world = $(".world", box), other = world.cloneNode(true), back = el("div", {}, other), pane = el("div", {}, back), drop = el("div", { className: "drop", inert: true, hidden: true }, pane); drop.setAttribute("aria-hidden", "true"); other.classList.add("other"); $("img", other).removeAttribute("src"); there.then(() => { $("img", other).src = picture; }); box.append(drop);
   let W = 0, H = 0, moves = [], born = 0, wide = 0, full = 1, size = 0, runs = false;
   const lay = () => {
     const w = world.offsetWidth, h = world.offsetHeight; if (!w || (w === W && h === H)) return; W = w; H = h; const R = Math.min(w * 0.275, h * 0.3); Object.assign(other.style, { width: w + "px", height: h + "px" });
@@ -27,14 +27,17 @@ function liquid(box, picture) {
     moves.forEach((m) => m.cancel()); moves = [[drop, a], [other, b]].map(([e, k]) => { const m = e.animate(k, { duration: ROUND, iterations: Infinity }); m.pause(); m.currentTime = now; return m; }); if (runs) moves.forEach((m) => m.play()); grow();
   };
   const grow = () => { const k = Math.max(0.001, born * (1 + (full - 1) * wide * wide)); if (k === size) return; size = k; pane.style.transform = `scale(${k.toFixed(4)})`; back.style.transform = `scale(${(1 / k).toFixed(6)})`; };
-  // the film on the first screen: fog, veil and camera, the same on both sides of the liquid. They run and rest together with the drop; made anew each time it appears, because Chrome forgets them on what was hidden
-  let film = []; const roll = () => { if (box !== $(".cover")) return; const at = film.map((m) => m.currentTime); film.forEach((m) => m.cancel()); const drift = { transform: ["translateX(0)", "translateX(-50%)"] };
-    film = [world, other].flatMap((w) => [[$(".who", w), "::before", drift, { duration: 46000 }], [$(".lock", w), "::after", drift, { duration: 30000 }], [$(".who img", w), null, { scale: ["1", "1.05"] }, { duration: 14000, direction: "alternate", easing: "ease-in-out" }]]).map(([e, pseudoElement, k, o], i) => { const m = e.animate(k, { iterations: Infinity, pseudoElement, ...o }); m.currentTime = at[i] ?? 0; return m; }); };
-  const run = (on) => { if (on === runs || calm) return; runs = on; drop.hidden = !on; if (on) lay(), roll(); for (const m of [...moves, ...film]) on ? m.play() : m.pause(); if (on && !born) { const t0 = performance.now(), up = (t) => { const k = part(t, t0, t0 + 1100); born = Math.max(0.001, out(k)); grow(); if (k < 1) requestAnimationFrame(up); }; requestAnimationFrame(up); } };
-  return { run, lay, open: (v) => { if (v !== wide) { wide = v; grow(); } } };
+  // the film on the first screen: fog, veil and camera, the same on both sides of the liquid. They run and rest together with the drop; made anew each time the drop appears, because Chrome forgets them on what was hidden
+  let film = []; const roll = () => { if (box !== cover || calm) return; const at = film.map((m) => m.currentTime); film.forEach((m) => m.cancel()); const drift = { transform: ["translateX(0)", "translateX(-50%)"] };
+    film = [world, other].flatMap((w) => [[$(".who", w), "::before", drift, { duration: 46000 }], [$(".lock", w), "::after", drift, { duration: 30000 }], [$(".who img", w), null, { scale: ["1", "1.05"] }, { duration: 14000, direction: "alternate", easing: "ease-in-out" }]]).map(([e, pseudoElement, k, o], i) => { const m = e.animate(k, { iterations: Infinity, pseudoElement, ...o }); m.currentTime = at[i % 3] ?? 0; return m; }); };
+  const run = (on) => { if (!on) film.forEach((m) => m.pause()); if (on === runs || calm) return; runs = on; drop.hidden = !on; if (on) lay(), roll(); for (const m of [...moves, ...film]) on ? m.play() : m.pause(); if (on && !born) { const t0 = performance.now(), up = (t) => { const k = part(t, t0, t0 + 1100); born = Math.max(0.001, out(k)); grow(); if (k < 1) requestAnimationFrame(up); }; requestAnimationFrame(up); } };
+  return { run, lay, roll, open: (v) => { if (v !== wide) { wide = v; grow(); } } };
 }
-for (const i of $$(".phone .who img")) i.loading = "eager"; // written as lazy in the page, so that computers don't fetch the phone's pictures
-const cover = $(".cover"), talk = $(".talk"), first = liquid(cover, "me-ink.webp"), last = liquid(talk, "me-film.webp"); let awake = false;
+// the photo comes first, the drawing after it. Both are written as lazy in the page, so that computers don't fetch the phone's pictures
+const cover = $(".cover"), talk = $(".talk"), photo = $(".who img", cover), ink = $(".who img", talk);
+const shown = (i) => { const over = i.complete; i.loading = "eager"; return over ? Promise.resolve() : new Promise((done) => { for (const e of ["load", "error"]) i.addEventListener(e, done, { once: true }); }); };
+const there = shown(photo), drawn = there.then(() => shown(ink)); there.then(() => cover.classList.remove("wait"));
+const first = liquid(cover, "me-ink.webp"), last = liquid(talk, "me-film.webp"); let awake = false;
 
 // how fast somebody scrolls, in points per millisecond
 let speed = 0, at = scrollY, when = 0, pausing = 0;
@@ -99,7 +102,8 @@ new IntersectionObserver(([e]) => last.run(e.isIntersecting), { threshold: 0.12 
 new IntersectionObserver(([e]) => { root.classList.toggle("down", !e.isIntersecting); }).observe(cover); // the colour behind the page, seen when it bounces at its two ends
 let was = 0; const fit = () => { first.lay(); last.lay(); if (was !== root.clientWidth) { was = root.clientWidth; sizes(); } }; addEventListener("resize", fit);
 // the letters are measured when their font is there. Over a slow line Safari starts this file before the style sheet that names the font
-const css = $('link[href="light.css"]'), measure = () => document.fonts.load("880 40px Archivo").then(() => { was = 0; fit(); }); css.sheet ? measure() : css.addEventListener("load", measure);
+const css = $('link[href="light.css"]'), styled = css.sheet ? Promise.resolve() : new Promise((done) => css.addEventListener("load", done, { once: true })); styled.then(() => document.fonts.load("880 40px Archivo")).then(() => { was = 0; fit(); });
 
-// when the page is there: the first film loads, the liquid wakes up
-const start = () => { if (!saving) setTimeout(() => load(all[0]), 400); setTimeout(() => { awake = true; scrolled(); }, 1200); }; document.readyState === "complete" ? start() : addEventListener("load", start);
+// fog and camera start with the photo (its entrance does too, see the line of script behind it in the page), the liquid wakes up when its drawing is there, the first film loads when everything is
+Promise.all([there, styled]).then(() => first.roll()); Promise.all([drawn, styled]).then(() => setTimeout(() => { awake = true; scrolled(); }, 1200));
+const start = () => { if (!saving) setTimeout(() => load(all[0]), 400); }; document.readyState === "complete" ? start() : addEventListener("load", start);
