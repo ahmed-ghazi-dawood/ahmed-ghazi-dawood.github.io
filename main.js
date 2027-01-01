@@ -25,11 +25,12 @@ const LARGE = [["sitefilm", "#1c5cf5", "#ffffff"], ["arabicsync", "#04140d", "#5
 const TEXT = { ratingy: "A movie app for two. You both rate every film, and it tells you how alike your taste is.", sitefilm: "Paste a website, get its launch film. Free, on your own computer.", oranges: "A juice brand I invented: the bottle, the website and the film.", social: "Write once, post everywhere. It edits, captions and posts to five platforms." };
 
 // every film has 60 pictures a second. Computers and tablets get the sharp ones (1080p), as AV1 where the graphics card plays it (a third of the data), else as H.264; phones get the light ones (720p)
-const touch = matchMedia("(pointer: coarse)").matches, saving = !!navigator.connection?.saveData, light = saving || (touch && Math.min(screen.width, screen.height) < 700), file = (f) => `films/${light ? "" : "large/"}${f}`;
+// At the short address the films come from GitHub: Cloudflare can't send a film in pieces, and iPhones need that
+const store = /\.(web\.app|firebaseapp\.com|pages\.dev)$/.test(location.hostname) ? "https://ahmed-ghazi-dawood.github.io/" : "", touch = matchMedia("(pointer: coarse)").matches, saving = !!navigator.connection?.saveData, light = saving || (touch && Math.min(screen.width, screen.height) < 700), file = (f) => `${store}films/${light ? "" : "large/"}${f}`;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), AV1 = { type: "file", video: { contentType: 'video/mp4; codecs="av01.0.09M.10"', width: 1920, height: 1080, bitrate: 3e6, framerate: 60 } };
 const modern = light ? null : Promise.race([(async () => (await navigator.mediaCapabilities.decodingInfo(AV1)).powerEfficient)().catch(() => false), wait(900)]);
 const films = []; let kind = ".mp4";
-const film = (f, more = {}) => { const v = el("video", { muted: true, loop: true, playsInline: true, preload: "none", ...more }); v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); films.push([f, v]); return v; };
+const film = (f, more = {}) => { const v = el("video", { muted: true, loop: true, playsInline: true, preload: "none", ...(store && { crossOrigin: "anonymous" }), ...more }); v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); films.push([f, v]); return v; };
 const picture = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
 const words = (t) => t.split(" ").flatMap((w, i) => { const q = el("span", { textContent: w }); q.style.setProperty("--i", i); return i ? [" ", el("span", { className: "w" }, q)] : [el("span", { className: "w" }, q)]; });
 
@@ -47,16 +48,27 @@ function cover(text, mid) {
   g.scale(d, d); g.fillRect(0, 0, W, H); g.globalCompositeOperation = "lighter"; rows.forEach((r, i) => r.forEach((l) => put(g, l, (g, p) => { g.fillStyle = i ? "#0f0" : "#f00"; g.fill(p); })));
   return { map: c, A, rows, W, H, d, ...stand(W, H, A, rows[1], mid) };
 }
+// in windows that stand upright the sentence stands on the shirt: there the liquid's own canvas writes it, so that it is black on the one side and white on the other
+function write(k, p) {
+  const g = k.map.getContext("2d"), o = $(".pin").getBoundingClientRect(), css = getComputedStyle(p); g.font = `${css.fontWeight} ${css.fontSize} Archivo`; g.letterSpacing = css.letterSpacing; g.fillStyle = "#00f"; g.textBaseline = "alphabetic";
+  const lines = new Map(); for (const w of p.querySelectorAll(".w")) { const r = w.getBoundingClientRect(), y = Math.round(r.top - o.top); lines.has(y) ? (lines.get(y).t += " " + w.textContent) : lines.set(y, { t: w.textContent, x: r.left - o.left, h: r.height }); }
+  for (const [y, l] of lines) { const m = g.measureText(l.t), a = m.fontBoundingBoxAscent, d = m.fontBoundingBoxDescent; g.fillText(l.t, l.x, y + (l.h - a - d) / 2 + a, k.W - 2 * l.x); }
+}
 const NIGHT = "#0d0b0a", PAPER = "#fbfaf7";
-// without WebGL: the same cover as a picture that stands still
-const flat = (c, page = PAPER, ink = NIGHT) => ({
+// without WebGL: the same cover as a picture that stands still. gone = the person without a lower edge: round, softer and softer
+const gone = (k, who) => {
+  const c = el("canvas", { width: who.naturalWidth, height: who.naturalHeight }), g = c.getContext("2d"), h = c.height, chin = h * 0.4467, far = ((k.base - k.box[1]) / k.box[3]) * h - chin, soft = g.createRadialGradient(0, 0, 0, 0, 0, far);
+  for (let t = 0; t <= 1.001; t += 0.1) soft.addColorStop(Math.min(1, t), `rgb(0 0 0 / ${t * t * t * (t * (t * 6 - 15) + 10)})`);
+  g.drawImage(who, 0, 0); g.globalCompositeOperation = "destination-out"; g.translate(c.width * 0.63, chin); g.scale(h / 1.45 / far, 1); g.fillStyle = soft; g.fillRect(-h * 2, 0, h * 4, h); return c;
+};
+const flat = (c, page = PAPER, ink = NIGHT, melt = false) => ({
   still: 0, step() {}, draw(k, who) {
     c.width = k.W * k.d; c.height = k.H * k.d; const g = c.getContext("2d"), write = (r) => { g.fillStyle = ink; for (const l of r) put(g, l, (g, p) => g.fill(p)); }; g.scale(k.d, k.d); g.fillStyle = page; g.fillRect(0, 0, k.W, k.H);
-    write(k.rows[0]); g.save(); g.beginPath(); g.rect(k.cut, 0, k.W, k.base); g.clip(); g.drawImage(who, ...k.box); g.restore(); write(k.rows[1]);
+    write(k.rows[0]); g.save(); g.beginPath(); g.rect(k.cut, 0, k.W + 9, melt ? k.base : k.H); g.clip(); g.drawImage(melt ? gone(k, who) : who, ...k.box); g.restore(); if (!melt) { const y = k.box[1] + k.box[3] * 0.4667, f = g.createLinearGradient(0, y, 0, k.H); for (let i = 0; i < 9; i++) { const d = i / 8; f.addColorStop(d, `rgb(251 250 247 / ${0.275 * (d + d * d * (3 - 2 * d))})`); } g.fillStyle = f; g.fillRect(0, y, k.W, k.H - y); } write(k.rows[1]);
   },
 });
 const paint = (l, k) => (l.show ? l.show(k.map, face, k.box, k.cut, k.soft, k.base, k.W, k.H) : l.draw(k, face));
-const first = liquid($("#first")) || flat($("#first")), last = liquid($("#last"), { flip: 1 }) || flat($("#last"), NIGHT, PAPER);
+const first = liquid($("#first"), { stands: 1, mild: 0.55 }) || flat($("#first")), last = liquid($("#last"), { flip: 1, melt: 0.94 }) || flat($("#last"), NIGHT, PAPER, true);
 const n = first.show ? name($("#name"), ["AHMED", "GHAZI"], WORK.map((w) => film(w[0]))) : null; if (n) n.calm = calm; else body.classList.add("plain");
 
 let W = 0, H = 0, face = null;
@@ -65,14 +77,14 @@ function lay(ms) {
   const w = root.clientWidth, h = $(".pin").clientHeight; if (W === w && H === h) return;
   if (size !== w + "x" + h) { size = w + "x" + h; since = ms; } if (W && ms - since < 140) return;
   W = w; H = h;
-  const k = cover(["AHMED", "GHAZI"]), A = k.A, z = cover(["LET’S", "TALK"], A.tall ? 0.5 : 0.44); paint(first, k); paint(last, z); first.from = last.from = [0.5, 1 - (k.box[1] + k.box[3] * 0.3) / H];
+  const k = Object.assign(cover(["AHMED", "GHAZI"]), { cut: -9, soft: 1 }), A = k.A, z = cover(["LET’S", "TALK"], A.tall ? 0.5 : 0.44); root.style.setProperty("--foot", Math.round(H - k.base) + "px"); body.classList.toggle("painted", !!first.show && A.tall); if (first.show && A.tall) write(k, $("#hi")); paint(first, k); paint(last, z); first.from = last.from = [0.5, 1 - (k.box[1] + k.box[3] * 0.3) / H];
   for (const [p, v] of [["--mid", (A.far[0] + A.low + A.far[1]) / 2], ["--left", k.left - A.x - 34], ["--right", W - k.right - A.x - 34], ["--foot", H - k.base]]) root.style.setProperty(p, Math.round(v) + "px");
   const edge = A.x, band = A.tall ? 230 : Math.max(120, H * 0.185); root.style.setProperty("--band", band + "px"); if (n) {
     n.drop = A.tall; n.screen = [edge, edge, W - 2 * edge, H - edge - band];
     if (A.tall) { const top = A.y + 2 * A.h + A.gap + 18; n.screen = [edge, top, W - 2 * edge, Math.min(H - top - 86, (W - 2 * edge) * 0.7)]; $("#go").style.top = n.screen[1] + n.screen[3] + 16 + "px"; }
   }
   root.style.setProperty("--card", Math.round(A.tall ? W - 2 * edge : Math.min(W * 0.8, (H - 98 - Math.max(96, H * 0.15)) * (16 / 9))) + "px");
-  squeeze();
+  sizes();
 }
 
 // ---- the letters as a menu
@@ -117,28 +129,23 @@ const cards = LARGE.map(([f, back, front]) => {
 const ready = (c, ms) => (c.go ||= touch || (c.v.readyState === 4 && (whole(c.v) || far(c.v) > 1.5)) || (c.v.readyState > 2 && ms - (c.asked ??= ms) > 6000));
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), blend = (a, b, t) => `rgb(${rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * t))})`;
 
-// ---- two numbers that change places: the new one squeezes the old one together
-const SIDE = { 3: [0.0181, 0.0242, 0.0422, 0.0428, 0.0424, 0.0428], 5: [0.0218, 0.0227, 0.0396, 0.043, 0.0399, 0.0427], 1: [0.0216, 0.0055, 0.1043, 0.0429, 0.0705, 0.02], 2: [0.0255, 0.0226, 0.0492, 0.0482, 0.0495, 0.0489], s: [0.0208, 0.0199, 0.0345, 0.0348, 0.0345, 0.0351], K: [0.0411, -0.0042, 0.0742, 0.0142, 0.0761, 0.0213] }; // the empty edges of these characters, so that a number begins exactly at the margin
-const NATURAL = [62, 100, 125], rows = [...document.querySelectorAll(".squeeze")].map((s) => { const box = $("div", s), [a, b] = ["old", "new"].map((k) => { const e = el("b", { textContent: s.dataset[k] }); box.append(e); return e; }); return { s, box, a, b, u: 0 }; });
-const wide = (e, w, x) => { const m = e.m, k = w <= m[1] ? (w - m[0]) / (m[1] - m[0]) : 1 + (w - m[1]) / (m[2] - m[1]), i = clamp(k, 0, 2), at = (q) => q[0] + (q[1] - q[0]) * Math.min(1, i) + (q[2] - q[1]) * Math.max(0, i - 1), z = w / at(m); e.style.fontStretch = (i <= 1 ? 62 + 38 * i : 100 + 25 * (i - 1)) + "%"; return `translate(${x - at(e.l) * z}px, ${e.lift}px) scaleX(${z})`; };
-function squeeze() {
-  for (const r of rows) {
-    const room = r.box.clientWidth; for (const e of [r.a, r.b]) { e.style.transform = "none"; e.style.fontSize = "100px"; const t = e.textContent, a = SIDE[t[0]], b = SIDE[t.at(-1)]; e.l = [0, 1, 2].map((i) => a[i * 2] * 100); e.m = NATURAL.map((w, i) => { e.style.fontStretch = w + "%"; return e.offsetWidth - e.l[i] - b[i * 2 + 1] * 100; }); }
-    // as large as the page allows: the new number fills the row in its widest letters, or as high as fits
-    const size = Math.min((room / r.b.m[2]) * 100, (H * 0.40) / CAP, (room / r.b.m[0]) * 100 * 1.02); r.size = size; for (const e of [r.a, r.b]) { e.m = e.m.map((v) => (v * size) / 100); e.l = e.l.map((v) => (v * size) / 100); e.lift = -(size * (1 - CAP)) * 0.56; e.style.fontSize = size + "px"; }
-    r.box.style.height = Math.round(size * CAP * 1.04) + "px"; r.room = room; r.u = -1;
+// ---- two numbers that change as soon as they are well in view, once and never half-way, the same as on phones (style.css moves the letters). The empty edge of the first character is taken off, so that a number begins exactly at the margin
+const LEFT_GAP = { 1: 0.0705, 2: 0.0495, 3: 0.0424, 4: 0.0231, 5: 0.0399, 6: 0.0421, 7: 0.02, 8: 0.0391, 9: 0.0371 }, RIGHT_GAP = { s: 0.0351, K: 0.0213 };
+const rows = [...document.querySelectorAll(".change")].map((s) => {
+  const box = $("div", s), { old, next } = s.dataset, count = /^\d+K$/.test(old), word = (t, name) => { const w = el("span", { className: name }, ...[...t].map((c) => el("i", { textContent: c }))); w.style.left = -LEFT_GAP[t[0]] + "em"; box.append(w); return w; };
+  if (!count) { word(old, "old"); return { s, box, word: word(next, "new") }; }
+  const from = parseInt(old), to = parseInt(next), wheel = el("i", { className: "wheel" }, ...Array.from({ length: to - from + 1 }, (_, n) => { const e = el("b", { textContent: from + n }); e.style.setProperty("--n", n); e.style.left = LEFT_GAP[next[0]] - LEFT_GAP[(from + n + "")[0]] + "em"; return e; })), w = el("span", { className: "count" }, wheel, el("i", { className: "k", textContent: "K" }));
+  w.style.left = -LEFT_GAP[next[0]] + "em"; box.append(w); return { s, box, word: w, wheel };
+});
+function sizes() { // as large as the page allows: the new number fills the row, or is as high as fits
+  for (const { box, word, wheel } of rows) {
+    const room = box.parentNode.clientWidth; if (!room) continue; box.style.fontSize = "100px"; if (wheel) { const w = (b) => b.getBoundingClientRect().width / 100, f = w(wheel.firstChild), l = w(wheel.lastChild); wheel.style.width = l + "em"; word.style.setProperty("--from", f - l + "em"); }
+    else for (const e of box.querySelectorAll("i")) e.style.setProperty("--x", (e.offsetLeft + e.offsetWidth / 2) / 100); // the wave runs from left to right
+    const t = word.textContent, wide = word.offsetWidth / 100 - LEFT_GAP[wheel ? 1 : t[0]] - RIGHT_GAP[t.at(-1)]; box.style.fontSize = Math.min(room / wide, (H * 0.4) / CAP) + "px";
   }
 }
-function numbers() {
-  for (const r of rows) {
-    const q = r.box.getBoundingClientRect(); if (q.bottom < -50 || q.top > H + 50) continue;
-    const u = soft(part(H - q.top - q.height * 0.5, H * 0.30, H * 0.80)); if (u === r.u) continue; r.u = u;
-    const gap = r.size * 0.05 * part(1 - u, 0, 0.06), first = Math.min(r.room, r.a.m[2]), left = first * (1 - u), right = Math.max(1, r.room - left - gap);
-    r.a.style.transform = wide(r.a, Math.max(1, left), 0); r.a.style.visibility = left < 3 ? "hidden" : "";
-    // the new one starts outside and pushes in
-    const x = left + gap + (r.room - left - gap) * (1 - out(part(u, 0, 0.35))); r.b.style.transform = wide(r.b, Math.max(r.b.m[0] * 0.2, right), x); r.b.style.visibility = x > r.room - 2 ? "hidden" : "";
-  }
-}
+const turn = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) e.target.parentNode.classList.add("on"); }, { rootMargin: "0px 0px -36% 0px", threshold: 1 }), away = new IntersectionObserver((es) => { for (const e of es) if (!e.isIntersecting && e.boundingClientRect.top > 0) e.target.parentNode.classList.remove("on"); });
+for (const { s, box } of rows) if (calm) s.classList.add("on"); else { turn.observe(box); away.observe(box); }
 
 // a very fine screen may get fewer pixels when the computer is busy, but never less than one for each point of the page: the portrait stays clear. Only where nothing moves anymore (no graphics card) it goes lower
 let heavy = 0, sharp = 1, then = 0;
@@ -159,8 +166,8 @@ function frame(ms) {
   const s = y / H; if (!born) { born = ms; first.wake = ms + 3600; first.hold = ms + 1500; }
 
   // the person rises behind the name; then the liquid turns the page, the person sinks again, and the name comes together: now it is the menu
-  const rise = calm ? 1 : out(part(ms - born, 260, 1500)), dark = !!n && s > 1.5; first.open = part(s, 0.03, 0.92); first.pour = 1 - part(s, 0.5, 0.9); first.still = part(s, 0.45, 0.9); first.up = rise * (1 - soft(part(s, 0.98, 1.5))); first.words = dark ? 0 : 1; first.on = s < 1.56;
-  $("#dark").style.visibility = dark ? "visible" : "hidden"; body.classList.toggle("start", s < 0.5 && ms - born > 900);
+  const rise = calm ? 1 : out(part(ms - born, 260, 1500)), dark = !!n && s > 1.5; first.open = part(s, 0.03, 0.92); first.pour = 1 - part(s, 0.5, 0.9); first.still = part(s, 0.45, 0.9); first.up = rise * (1 - soft(part(s, 0.98, 1.5))); first.words = dark ? 0 : 1; first.on = s < 1.56; const told = s < 0.5 && ms - born > 900 ? 1 : 0; first.say = calm ? told : first.say + (told - first.say) * (1 - Math.exp(-dt * (told ? 5 : 12))); if (first.say < 0.004) first.say = told ? 0.004 : 0;
+  $("#dark").style.visibility = dark ? "visible" : "hidden"; body.classList.toggle("start", s < 0.5 && ms - born > 900); body.classList.toggle("turned", s > 0.74);
   const was = menu; menu = !!n && s > 1.84 && s < 3.4; if (n) { n.apart = 1 - soft(part(s, 1.5, 1.88)); n.on = s > 1.2 && s < 3.95; n.step(ms); }
   if (was !== menu) { body.classList.toggle("menu", menu); if (menu) { say(HINT); next = ms + 1500; walk = -1; fetchFilms(); } else open(-1); }
   if (!menu && said && s < 1.84) say(""); // its sentence belongs to the menu only
@@ -174,7 +181,6 @@ function frame(ms) {
     $("#track").style.transform = `translateX(${(W - cards[0].card.offsetWidth) / 2 - u * step}px)`; const pin = $("#work .pin"); pin.style.setProperty("--behind", blend(cards[i].back, cards[i + 1].back, f));
     cards.forEach((c, j) => { const d = j - u; if (c.v.preload === "none" && (Math.abs(d) < 0.6 || (Math.abs(d) < 1.7 && !loading()))) { urgent(c.f); c.v.preload = "auto"; } const k = clamp(d, -1, 1); c.v.style.transform = `translateX(${k * -9}%) scale(${1 + Math.abs(k) * 0.2})`; c.words.style.transform = `translateX(${d * 7}vw)`; if (Math.abs(d) < 1.15 && !calm) { if (c.v.paused && ready(c, ms)) c.v.play().catch(() => {}); } else if (!c.v.paused) c.v.pause(); });
   } else for (const c of cards) if (!c.v.paused) c.v.pause();
-  numbers();
   const end = $("#contact"), e = end.offsetTop - y; if (e < H && !last.on) last.wake = ms + 2600; last.on = e < H; last.up = calm ? 1 : out(part(H - e, H * 0.55, H)); last.still = 0; last.step(ms);
 
   // the header takes the colours of what lies under it

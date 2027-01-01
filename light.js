@@ -13,7 +13,7 @@ function liquid(box, picture) {
   let W = 0, H = 0, moves = [], born = 0, wide = 0, full = 1, size = 0, runs = false;
   const lay = () => {
     const w = world.offsetWidth, h = world.offsetHeight; if (!w || (w === W && h === H)) return; W = w; H = h; const R = Math.min(w * 0.275, h * 0.3); Object.assign(other.style, { width: w + "px", height: h + "px" });
-    const l = $(".lock", world), top = l.offsetTop, tall = l.offsetHeight, mid = top + tall / 2, X = W * 0.6, Y = Math.max(tall * 0.42, R * 0.5), now = moves[0]?.currentTime || 0, a = [], b = [], p = []; let was = null;
+    const [one, two] = $$(".row", world), top = one.offsetTop, tall = two.offsetTop - top + two.offsetHeight * (W > H ? 1 : box === talk ? 1.24 : 1.9), mid = top + tall / 2, X = W * 0.6, Y = Math.max(tall * 0.42, R * 0.5), now = moves[0]?.currentTime || 0, a = [], b = [], p = []; let was = null;
     for (let i = 0; i <= STEPS; i++) {
       const t = (i / STEPS) * Math.PI * 2, x = W / 2 - X * Math.cos(2 * t), y = mid - Y * Math.sin(3 * t + 0.6), vx = 2 * X * Math.sin(2 * t), vy = -3 * Y * Math.cos(3 * t + 0.6), v = Math.hypot(vx, vy) / Math.hypot(2 * X, 3 * Y); let q = Math.atan2(vy, vx);
       if (was !== null) { while (q - was > Math.PI) q -= 2 * Math.PI; while (was - q > Math.PI) q += 2 * Math.PI; } was = q;
@@ -27,10 +27,14 @@ function liquid(box, picture) {
     moves.forEach((m) => m.cancel()); moves = [[drop, a], [other, b]].map(([e, k]) => { const m = e.animate(k, { duration: ROUND, iterations: Infinity }); m.pause(); m.currentTime = now; return m; }); if (runs) moves.forEach((m) => m.play()); grow();
   };
   const grow = () => { const k = Math.max(0.001, born * (1 + (full - 1) * wide * wide)); if (k === size) return; size = k; pane.style.transform = `scale(${k.toFixed(4)})`; back.style.transform = `scale(${(1 / k).toFixed(6)})`; };
-  const run = (on) => { if (on === runs || calm) return; runs = on; drop.hidden = !on; if (on) lay(); for (const m of moves) on ? m.play() : m.pause(); if (on && !born) { const t0 = performance.now(), up = (t) => { const k = part(t, t0, t0 + 1100); born = Math.max(0.001, out(k)); grow(); if (k < 1) requestAnimationFrame(up); }; requestAnimationFrame(up); } };
+  // the film on the first screen: fog, veil and camera, the same on both sides of the liquid. They run and rest together with the drop; made anew each time it appears, because Chrome forgets them on what was hidden
+  let film = []; const roll = () => { if (box !== $(".cover")) return; const at = film.map((m) => m.currentTime); film.forEach((m) => m.cancel()); const drift = { transform: ["translateX(0)", "translateX(-50%)"] };
+    film = [world, other].flatMap((w) => [[$(".who", w), "::before", drift, { duration: 46000 }], [$(".lock", w), "::after", drift, { duration: 30000 }], [$(".who img", w), null, { scale: ["1", "1.05"] }, { duration: 14000, direction: "alternate", easing: "ease-in-out" }]]).map(([e, pseudoElement, k, o], i) => { const m = e.animate(k, { iterations: Infinity, pseudoElement, ...o }); m.currentTime = at[i] ?? 0; return m; }); };
+  const run = (on) => { if (on === runs || calm) return; runs = on; drop.hidden = !on; if (on) lay(), roll(); for (const m of [...moves, ...film]) on ? m.play() : m.pause(); if (on && !born) { const t0 = performance.now(), up = (t) => { const k = part(t, t0, t0 + 1100); born = Math.max(0.001, out(k)); grow(); if (k < 1) requestAnimationFrame(up); }; requestAnimationFrame(up); } };
   return { run, lay, open: (v) => { if (v !== wide) { wide = v; grow(); } } };
 }
-const cover = $(".cover"), talk = $(".talk"), first = liquid(cover, "me-ink.webp"), last = liquid(talk, "me.webp"); let awake = false;
+for (const i of $$(".phone .who img")) i.loading = "eager"; // written as lazy in the page, so that computers don't fetch the phone's pictures
+const cover = $(".cover"), talk = $(".talk"), first = liquid(cover, "me-ink.webp"), last = liquid(talk, "me-film.webp"); let awake = false;
 
 // how fast somebody scrolls, in points per millisecond
 let speed = 0, at = scrollY, when = 0, pausing = 0;
@@ -38,8 +42,9 @@ const settled = () => { speed = 0; if (now?.paused && !calm && !document.hidden)
 const pace = () => { const t = performance.now(), ms = Math.max(8, t - when); speed += (Math.abs(scrollY - at) / ms - speed) * Math.min(1, ms / 180); at = scrollY; when = t; clearTimeout(pausing); pausing = setTimeout(settled, 160); if (speed < 0.25 && now?.paused) settled(); };
 
 // ---- films: one loads when its project comes near, runs while it's on the screen, one at a time, and stops when it has gone
-const all = $$(".phone video"); let now = null;
-const load = (v) => { if (v && !v.src) { v.preload = "auto"; v.src = v.dataset.film; } }, run = (v) => { load(v); v.play().catch(() => {}); };
+// At the short address they come from GitHub: Cloudflare can't send a film in pieces, and iPhones need that
+const all = $$(".phone video"), store = /\.(web\.app|firebaseapp\.com|pages\.dev)$/.test(location.hostname) ? "https://ahmed-ghazi-dawood.github.io/" : ""; let now = null;
+const load = (v) => { if (v && !v.src) { v.preload = "auto"; v.src = store + v.dataset.film; } }, run = (v) => { load(v); v.play().catch(() => {}); };
 // always two films ahead of the place somebody is at, one after the other: what nobody gets to isn't loaded
 const ahead = () => { if (saving || speed > 0.25) return; const at = Math.max(0, all.indexOf(now)), next = all.slice(at, at + 3).find((v) => !v.src); if (next && !all.some((v) => v.src && v.readyState < 4 && !v.error)) load(next); };
 for (const v of all) { v.addEventListener("playing", () => v.classList.add("on")); v.addEventListener("canplaythrough", ahead); }

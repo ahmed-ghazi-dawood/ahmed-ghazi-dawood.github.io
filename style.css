@@ -8,7 +8,8 @@ ul { list-style: none; }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 4px; border-radius: 6px; }
 .phone { display: none; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+/* with 125 % or 150 % display scaling the browser can leave the last row of pixels free under a pinned page: one pixel of its own colour around it closes that (.turned = the page has turned dark) */
+.pin { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: var(--paper); box-shadow: 0 0 0 1px var(--paper); } .turned #top, .turned #top .pin { background: var(--night); box-shadow: 0 0 0 1px var(--night); }
 .pin > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 header { position: fixed; z-index: 9; inset: 0 0 auto; padding: clamp(12px, 1.5vw, 22px) var(--edge); display: flex; justify-content: space-between; align-items: center; color: var(--head); font-size: clamp(17px, 1.2vw, 28px); font-weight: 600; transition: color .4s, opacity .3s, transform .5s var(--soft); }
@@ -43,7 +44,7 @@ header nav a, #links a { position: relative; } header nav a::after, #links a::af
 
 /* the five large works, sideways; the page takes the colour of each */
 #work { height: 520vh; height: 520svh; position: relative; z-index: 1; }
-#work .pin { background: var(--behind); color: var(--head); display: flex; align-items: center; }
+#work .pin { background: var(--behind); box-shadow: 0 0 0 1px var(--behind); color: var(--head); display: flex; align-items: center; }
 #track { display: flex; gap: 9vw; will-change: transform; padding-top: 64px; }
 #track article { flex: none; width: var(--card); }
 .film { display: block; position: relative; aspect-ratio: 16 / 9; border-radius: clamp(16px, 1.8vw, 30px); overflow: hidden; background: #0003; isolation: isolate; } .film video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; will-change: transform; }
@@ -52,7 +53,13 @@ header nav a, #links a { position: relative; } header nav a::after, #links a::af
 /* about, on paper */
 #about { position: relative; z-index: 1; background: var(--paper); color: var(--ink); padding: 17vh var(--edge) 12vh; }
 .big { font-size: clamp(31px, 5vw, 92px); line-height: 1.03; letter-spacing: -.035em; font-weight: 700; max-width: 19em; }
-.squeeze { margin-top: 16vh; } .squeeze > div { position: relative; overflow-x: clip; overflow-y: visible; } .squeeze b { position: absolute; left: 0; top: 0; font-weight: 880; white-space: nowrap; transform-origin: 0 0; line-height: 1; will-change: transform; } .squeeze p { margin-top: 18px; font-size: clamp(19px, 2.05vw, 34px); line-height: 1.16; letter-spacing: -.018em; font-weight: 600; max-width: 23em; text-wrap: balance; }
+/* a number that changes, the same as on phones: one wave turns the old letters out at the top and the new ones in from below (.on), so they never touch; subscribers count up on a wheel */
+.change { margin-top: 16vh; } .change > div { position: relative; height: .76em; overflow: hidden; contain: strict; line-height: 1; font-weight: 880; font-stretch: 125%; white-space: nowrap; }
+.change span { position: absolute; top: -.098em; } .change i { display: inline-block; vertical-align: top; font-style: normal; white-space: pre; } .change .new i { transform: translateY(.9em); }
+.change.on .old i, .change.on .new i { transform: none; transition: transform .85s cubic-bezier(.7, 0, .12, 1); transition-delay: calc(var(--x) * 36ms); } .change.on .old i { transform: translateY(-.9em); }
+.change .wheel { position: relative; height: 1em; } .change .wheel b { position: absolute; top: calc(var(--n) * .9em); font-weight: inherit; } .change .count .k { transform: translateX(var(--from)); }
+.change.on .count .wheel { transform: translateY(-7.2em); transition: transform 1.5s cubic-bezier(.5, 0, .12, 1); } .change.on .count .k { transform: none; transition: transform .42s cubic-bezier(.4, 0, .1, 1) .74s; }
+.change p { margin-top: 18px; font-size: clamp(19px, 2.05vw, 34px); line-height: 1.16; letter-spacing: -.018em; font-weight: 600; max-width: 23em; text-wrap: balance; }
 #jobs { margin-top: 18vh; } #jobs li > :last-child { text-align: right; } #jobs li { display: grid; grid-template-columns: 1.15fr 1.5fr 7.6em; align-items: baseline; gap: 20px; padding: clamp(14px, 1.7vw, 26px) 0; border-top: 2px solid var(--ink); font-size: clamp(18px, 1.7vw, 28px); font-weight: 550; } #jobs li:last-child { border-bottom: 2px solid var(--ink); } #jobs b { font-size: clamp(30px, 4.4vw, 78px); line-height: 1; letter-spacing: -.04em; font-weight: 760; }
 
 /* the end */
@@ -60,14 +67,14 @@ header nav a, #links a { position: relative; } header nav a::after, #links a::af
 #links { right: var(--edge); text-align: right; font-size: clamp(18px, 1.55vw, 38px); line-height: 1.55; } #links > a { display: inline-block; } #links span { display: flex; gap: 1.1em; justify-content: flex-end; }
 
 /* a browser without WebGL: the cover stands still, and the projects are a plain list */
-.plain #top { height: auto; } .plain #top .pin { position: relative; } .plain #all { position: static; width: auto; height: auto; clip-path: none; padding: 8vh var(--edge); color: var(--ink); font-size: clamp(20px, 2vw, 30px); font-weight: 600; } .plain #all li { padding: .45em 0; }
+.plain #top { height: auto; } .plain #top .pin { position: relative; } .plain #all { position: static; width: auto; height: auto; clip-path: none; padding: 8vh var(--edge); color: var(--ink); font-size: clamp(20px, 2vw, 30px); font-weight: 600; } .plain #all li { padding: .45em 0; } .plain #work .pin { box-shadow: none; }
 
 @media (max-aspect-ratio: 102/100) {
-  #job, #end { display: none; } #hi, #links { top: auto; bottom: calc(var(--foot) / 2); transform: translateY(50%); left: var(--edge); right: var(--edge); max-width: none; text-align: left; font-size: clamp(17px, 2.9vw, 30px); } #links span { justify-content: flex-start; }
+  #job, #end { display: none; } #hi, #links { top: auto; bottom: calc(var(--foot) / 2); transform: translateY(50%); left: var(--edge); right: var(--edge); max-width: none; text-align: left; font-size: clamp(17px, 2.9vw, 30px); } #links span { justify-content: flex-start; } .painted #hi { opacity: 0; } .plain #hi { mix-blend-mode: normal; color: var(--night); }
   #line { bottom: auto; top: 74px; } #line p { bottom: auto; top: 0; }
   #one > div, .words { grid-template-columns: 1fr; justify-items: start; gap: 12px; } #one > div { align-content: center; }
   #track { padding-top: 40px; } .words { display: contents; } #track article { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; } .film { width: 100%; } .words h2 { order: -1; font-size: 16.4vw; line-height: .86; white-space: normal; margin-bottom: 6px; } .words p { font-size: 19px; }
   #jobs li { grid-template-columns: 1fr auto; } #jobs b { grid-column: 1 / -1; }
-  .squeeze { margin-top: 12vh; } #jobs { margin-top: 13vh; }
+  .change { margin-top: 12vh; } #jobs { margin-top: 13vh; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .w > span { transition: none; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .w > span, .change * { transition: none !important; } }
